@@ -29,13 +29,13 @@ namespace GymManagement.Migrations
                     b.Property<DateTime?>("CheckInTime")
                         .HasColumnType("TEXT");
 
-                    b.Property<int?>("CustomerId")
+                    b.Property<int>("CustomerId")
                         .HasColumnType("INTEGER");
 
                     b.Property<int?>("ReceptionistId")
                         .HasColumnType("INTEGER");
 
-                    b.Property<int?>("SessionId")
+                    b.Property<int>("SessionId")
                         .HasColumnType("INTEGER");
 
                     b.Property<int>("Status")
@@ -287,17 +287,6 @@ namespace GymManagement.Migrations
                     b.HasDiscriminator().HasValue("User");
 
                     b.UseTphMappingStrategy();
-
-                    b.HasData(
-                        new
-                        {
-                            Id = 1,
-                            Email = "admin@example.com",
-                            JoinDate = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Name = "Admin User",
-                            Password = "Admin@123",
-                            Role = 0
-                        });
                 });
 
             modelBuilder.Entity("GymManagement.Models.Admin", b =>
@@ -305,6 +294,17 @@ namespace GymManagement.Migrations
                     b.HasBaseType("GymManagement.Models.User");
 
                     b.HasDiscriminator().HasValue("Admin");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Email = "admin@example.com",
+                            JoinDate = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
+                            Name = "Admin User",
+                            Password = "Admin@123",
+                            Role = 0
+                        });
                 });
 
             modelBuilder.Entity("GymManagement.Models.Customer", b =>
@@ -427,7 +427,9 @@ namespace GymManagement.Migrations
                 {
                     b.HasOne("GymManagement.Models.Customer", "Customer")
                         .WithMany("Bookings")
-                        .HasForeignKey("CustomerId");
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
 
                     b.HasOne("GymManagement.Models.Receptionist", "Receptionist")
                         .WithMany()
@@ -435,7 +437,9 @@ namespace GymManagement.Migrations
 
                     b.HasOne("GymManagement.Models.Session", "Session")
                         .WithMany("Bookings")
-                        .HasForeignKey("SessionId");
+                        .HasForeignKey("SessionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
 
                     b.Navigation("Customer");
 
@@ -476,9 +480,11 @@ namespace GymManagement.Migrations
                         .WithMany("Rooms")
                         .HasForeignKey("AdminId");
 
-                    b.HasOne("GymManagement.Models.GymBranch", null)
+                    b.HasOne("GymManagement.Models.GymBranch", "GymBranch")
                         .WithMany("Rooms")
                         .HasForeignKey("GymBranchBranchId");
+
+                    b.Navigation("GymBranch");
                 });
 
             modelBuilder.Entity("GymManagement.Models.Session", b =>

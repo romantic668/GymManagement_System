@@ -678,17 +678,14 @@ namespace GymManagement.Migrations
                     b.Property<int>("GymBranchId")
                         .HasColumnType("INTEGER");
 
-                    b.Property<DateTime>("MembershipExpiry")
+                    b.Property<DateTime?>("MembershipExpiry")
                         .HasColumnType("TEXT");
 
-                    b.Property<string>("MembershipStatus")
-                        .IsRequired()
-                        .HasColumnType("TEXT");
+                    b.Property<int>("MembershipStatus")
+                        .HasColumnType("INTEGER");
 
-                    b.Property<string>("MembershipType")
-                        .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("TEXT");
+                    b.Property<int>("MembershipType")
+                        .HasColumnType("INTEGER");
 
                     b.Property<DateTime>("SubscriptionDate")
                         .HasColumnType("TEXT");

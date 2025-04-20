@@ -71,11 +71,13 @@ namespace GymManagement.Migrations
                     Name = table.Column<string>(type: "TEXT", nullable: false),
                     JoinDate = table.Column<DateTime>(type: "TEXT", nullable: false),
                     DOB = table.Column<DateTime>(type: "TEXT", nullable: true),
+                    ProfileImageName = table.Column<string>(type: "TEXT", nullable: true),
                     Discriminator = table.Column<string>(type: "TEXT", maxLength: 13, nullable: false),
-                    MembershipType = table.Column<string>(type: "TEXT", maxLength: 50, nullable: true),
-                    SubscriptionDate = table.Column<DateTime>(type: "TEXT", nullable: true),
-                    MembershipStatus = table.Column<string>(type: "TEXT", nullable: true),
+                    MembershipType = table.Column<int>(type: "INTEGER", nullable: true),
+                    MembershipStatus = table.Column<int>(type: "INTEGER", nullable: true),
                     MembershipExpiry = table.Column<DateTime>(type: "TEXT", nullable: true),
+                    SubscriptionDate = table.Column<DateTime>(type: "TEXT", nullable: true),
+                    WalletBalance = table.Column<decimal>(type: "TEXT", nullable: true),
                     GymBranchId = table.Column<int>(type: "INTEGER", nullable: true),
                     Responsibilities = table.Column<string>(type: "TEXT", maxLength: 200, nullable: true),
                     Notes = table.Column<string>(type: "TEXT", maxLength: 500, nullable: true),
@@ -240,7 +242,8 @@ namespace GymManagement.Migrations
                     AvailableTime = table.Column<DateTime>(type: "TEXT", nullable: false),
                     Duration = table.Column<int>(type: "INTEGER", nullable: false),
                     Description = table.Column<string>(type: "TEXT", maxLength: 500, nullable: true),
-                    TrainerId = table.Column<string>(type: "TEXT", nullable: false)
+                    TrainerId = table.Column<string>(type: "TEXT", nullable: false),
+                    ImageName = table.Column<string>(type: "TEXT", nullable: true)
                 },
                 constraints: table =>
                 {
@@ -262,7 +265,8 @@ namespace GymManagement.Migrations
                     Price = table.Column<decimal>(type: "TEXT", nullable: false),
                     CustomerId = table.Column<string>(type: "TEXT", nullable: false),
                     PaymentMethod = table.Column<string>(type: "TEXT", maxLength: 50, nullable: false),
-                    PaymentDate = table.Column<DateTime>(type: "TEXT", nullable: false)
+                    PaymentDate = table.Column<DateTime>(type: "TEXT", nullable: false),
+                    Type = table.Column<int>(type: "INTEGER", nullable: false)
                 },
                 constraints: table =>
                 {
@@ -284,6 +288,7 @@ namespace GymManagement.Migrations
                     SessionName = table.Column<string>(type: "TEXT", nullable: false),
                     SessionDateTime = table.Column<DateTime>(type: "TEXT", nullable: false),
                     Capacity = table.Column<int>(type: "INTEGER", nullable: false),
+                    Category = table.Column<int>(type: "INTEGER", nullable: false),
                     GymClassId = table.Column<int>(type: "INTEGER", nullable: false),
                     RoomId = table.Column<int>(type: "INTEGER", nullable: false),
                     TrainerId = table.Column<string>(type: "TEXT", nullable: false),
@@ -376,16 +381,31 @@ namespace GymManagement.Migrations
                 columns: new[] { "RoomId", "BranchId", "Capacity", "IsAvailable", "RoomName" },
                 values: new object[,]
                 {
-                    { 1, 1, 20, true, "Yoga Room" },
-                    { 2, 1, 25, true, "Cardio Room" },
-                    { 3, 2, 30, true, "Weight Room" },
-                    { 4, 2, 18, true, "Crossfit Zone" },
-                    { 5, 3, 15, true, "Spin Studio" },
-                    { 6, 3, 20, true, "Dance Studio" },
-                    { 7, 4, 12, true, "HIIT Area" },
-                    { 8, 4, 16, true, "Pilates Room" },
-                    { 9, 5, 10, true, "Stretch Zone" },
-                    { 10, 5, 22, true, "Functional Room" }
+                    { 1, 1, 44, true, "Recovery Room" },
+                    { 2, 1, 21, true, "Mobility Area" },
+                    { 3, 1, 35, true, "Endurance Zone" },
+                    { 4, 1, 32, true, "Functional Room" },
+                    { 5, 1, 47, true, "Dance Studio" },
+                    { 6, 2, 40, true, "Endurance Zone" },
+                    { 7, 2, 30, true, "Spin Studio" },
+                    { 8, 2, 40, true, "Cardio Room" },
+                    { 9, 2, 49, true, "Dance Studio" },
+                    { 10, 2, 33, true, "Strength Studio" },
+                    { 11, 3, 48, true, "Stretch Zone" },
+                    { 12, 3, 20, true, "Crossfit Zone" },
+                    { 13, 3, 36, true, "Cardio Room" },
+                    { 14, 3, 32, true, "Strength Studio" },
+                    { 15, 3, 26, true, "Functional Room" },
+                    { 16, 4, 49, true, "HIIT Area" },
+                    { 17, 4, 29, true, "Dance Studio" },
+                    { 18, 4, 39, true, "Mobility Area" },
+                    { 19, 4, 45, true, "Yoga Room" },
+                    { 20, 4, 50, true, "Stretch Zone" },
+                    { 21, 5, 41, true, "Cardio Room" },
+                    { 22, 5, 24, true, "Weight Room" },
+                    { 23, 5, 29, true, "Mobility Area" },
+                    { 24, 5, 44, true, "Recovery Room" },
+                    { 25, 5, 42, true, "Endurance Zone" }
                 });
 
             migrationBuilder.CreateIndex(

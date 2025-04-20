@@ -11,8 +11,8 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace GymManagement.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20250419001410_AddMembershipStatus")]
-    partial class AddMembershipStatus
+    [Migration("20250420001222_InitialCreate")]
+    partial class InitialCreate
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -178,6 +178,9 @@ namespace GymManagement.Migrations
 
                     b.Property<decimal>("Price")
                         .HasColumnType("TEXT");
+
+                    b.Property<int>("Type")
+                        .HasColumnType("INTEGER");
 
                     b.HasKey("PaymentId");
 
@@ -691,6 +694,9 @@ namespace GymManagement.Migrations
                         .HasColumnType("INTEGER");
 
                     b.Property<DateTime>("SubscriptionDate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("WalletBalance")
                         .HasColumnType("TEXT");
 
                     b.HasIndex("GymBranchId");

@@ -11,7 +11,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace GymManagement.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20250420082955_InitialCreate")]
+    [Migration("20250421230520_InitialCreate")]
     partial class InitialCreate
     {
         /// <inheritdoc />
@@ -739,7 +739,6 @@ namespace GymManagement.Migrations
                     b.HasBaseType("GymManagement.Models.User");
 
                     b.Property<string>("Bio")
-                        .IsRequired()
                         .HasColumnType("TEXT");
 
                     b.Property<int>("BranchId")

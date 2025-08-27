@@ -278,16 +278,16 @@ namespace GymManagement.Controllers
         }
 
         [HttpGet]
-public async Task<IActionResult> DownloadInvoice(int id)
-{
-    var payment = await _dbContext.Payments
-        .Include(p => p.Customer)
-        .FirstOrDefaultAsync(p => p.PaymentId == id);
+        public async Task<IActionResult> DownloadInvoice(int id)
+        {
+            var payment = await _dbContext.Payments
+                .Include(p => p.Customer)
+                .FirstOrDefaultAsync(p => p.PaymentId == id);
 
-    if (payment == null)
-        return NotFound();
+            if (payment == null)
+                return NotFound();
 
-    var html = $@"
+            var html = $@"
         <html>
         <head>
             <style>
@@ -310,9 +310,9 @@ public async Task<IActionResult> DownloadInvoice(int id)
         </body>
         </html>";
 
-    var pdf = _pdfService.GeneratePdf(html);
-    return File(pdf, "application/pdf", $"Invoice_{payment.PaymentId}.pdf");
-}
+            var pdf = _pdfService.GeneratePdf(html);
+            return File(pdf, "application/pdf", $"Invoice_{payment.PaymentId}.pdf");
+        }
 
 
 

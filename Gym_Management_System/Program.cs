@@ -2,23 +2,25 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Authentication.Google;
 using Microsoft.AspNetCore.Authentication;
-using GymManagement.Helpers;
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.Extensions.FileProviders;
+using System.Runtime.InteropServices;
+
 using GymManagement.Data;
+using GymManagement.Helpers;
 using GymManagement.Models;
 using GymManagement.Services;
-using Microsoft.Extensions.FileProviders;
+
 using DinkToPdf;
 using DinkToPdf.Contracts;
-using System.Runtime.InteropServices;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// -----------------------------------------------------
-// 仅在 Windows 下启用 DinkToPdf（Linux/Fly 上先禁用）
-// -----------------------------------------------------
+// ------------------------------
+// 仅在 Windows 下启用 DinkToPdf（Linux/Fly 关闭）
+// ------------------------------
 if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
 {
-  // 本地 Windows：手动加载 dll，并注册 PDF 服务
   var context = new CustomAssemblyLoadContext();
   var wkhtmltoxPath = Path.Combine(builder.Environment.WebRootPath, "lib", "pdf", "libwkhtmltox.dll");
   context.LoadUnmanagedLibrary(wkhtmltoxPath);
@@ -26,21 +28,18 @@ if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
   builder.Services.AddSingleton<IConverter>(new SynchronizedConverter(new PdfTools()));
   builder.Services.AddScoped<PdfService>();
 }
-// Linux/Fly：不要注册 IConverter/PdfService（否则缺少 .so 会崩）
-// 如果某些控制器依赖 PdfService，请在动作里判断平台后再使用，或做 try-resolve 兜底。
 
-// Register services
+// MVC
 builder.Services.AddControllersWithViews();
 
-// ⚠️ 你原来这里又注册了一次 IConverter（重复）——删除！
-// builder.Services.AddSingleton(typeof(IConverter), new SynchronizedConverter(new PdfTools()));
-
+// DB
 builder.Services.AddDbContext<AppDbContext>(options =>
 {
   options.UseSqlite(builder.Configuration.GetConnectionString("DefaultConnection"));
-  options.EnableSensitiveDataLogging(); // 调试用
+  options.EnableSensitiveDataLogging();
 });
 
+// Identity
 builder.Services.AddIdentity<User, IdentityRole>(options =>
 {
   options.Password.RequireDigit = true;
@@ -52,6 +51,7 @@ builder.Services.AddIdentity<User, IdentityRole>(options =>
 .AddEntityFrameworkStores<AppDbContext>()
 .AddDefaultTokenProviders();
 
+// Cookie
 builder.Services.ConfigureApplicationCookie(options =>
 {
   options.LoginPath = "/Account/Login";
@@ -78,7 +78,7 @@ builder.Services.ConfigureApplicationCookie(options =>
   };
 });
 
-// Google 登录（确保在 Fly secrets 里配置 ClientId/ClientSecret；没配的话别访问该登录路径）
+// Google Auth（Fly 上建议用 secrets 配置）
 builder.Services.AddAuthentication()
     .AddGoogle(options =>
     {
@@ -91,38 +91,51 @@ builder.Services.AddAuthorization();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<UserService>();
 
-// ⚠️ 这里你又重复注册了一次 IConverter ——删除！
-// builder.Services.AddSingleton(typeof(IConverter), new SynchronizedConverter(new PdfTools()));
-// 上面 Windows 分支里已经处理过
-
-// 如果你在 Windows 分支里没注册 PdfService（比如本地也不需要 PDF），可以注释掉这一行
-// builder.Services.AddScoped<PdfService>();
-
 var app = builder.Build();
 
-// 启动即自动迁移（生产/开发都执行，确保 /data/gym.db 有表）
+// 识别反向代理头（Fly.io 必备）
+app.UseForwardedHeaders(new ForwardedHeadersOptions
+{
+  ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto
+});
+
+// 启动即自动迁移
 using (var scope = app.Services.CreateScope())
 {
   var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
   db.Database.Migrate();
 }
 
-// 可选命令行播种入口（保留）
-if (args.Length > 0 && args[0].ToLower() == "seeddata")
+// 首次启动自动播种（库里没有用户时）
+using (var scope = app.Services.CreateScope())
+{
+  var services = scope.ServiceProvider;
+  var userManager = services.GetRequiredService<UserManager<User>>();
+
+  if (!userManager.Users.Any())
+  {
+    await SeedUsers.InitializeAsync(services);
+    await SeedSessions.InitializeAsync(services, clearBeforeSeed: false);
+    Console.WriteLine("✅ Seeded default users & sessions on first start.");
+  }
+}
+
+// 手动播种入口：dotnet run seeddata [--clearsessions]
+if (args.Length > 0 && args[0].Equals("seeddata", StringComparison.OrdinalIgnoreCase))
 {
   bool clearSessions = args.Contains("--clearsessions");
 
-  using var scope = app.Services.CreateScope();
-  var services = scope.ServiceProvider;
+  using var scope2 = app.Services.CreateScope();
+  var services2 = scope2.ServiceProvider;
 
-  await SeedUsers.InitializeAsync(services);
-  await SeedSessions.InitializeAsync(services, clearBeforeSeed: clearSessions);
+  await SeedUsers.InitializeAsync(services2);
+  await SeedSessions.InitializeAsync(services2, clearBeforeSeed: clearSessions);
 
   Console.WriteLine($"✅ Seeding completed {(clearSessions ? "with session cleanup" : "without session cleanup")}.");
   return;
 }
 
-// Web app setup
+// Pipelines
 if (!app.Environment.IsDevelopment())
 {
   app.UseExceptionHandler("/Home/Error");
@@ -132,7 +145,7 @@ if (!app.Environment.IsDevelopment())
 app.UseHttpsRedirection();
 app.UseStaticFiles();
 
-// 静态资源：头像上传路径 + 禁用缓存
+// 头像上传目录（禁用缓存）
 app.UseStaticFiles(new StaticFileOptions
 {
   FileProvider = new PhysicalFileProvider(

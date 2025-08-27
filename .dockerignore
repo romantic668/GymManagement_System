@@ -1,0 +1,11 @@
+**/bin/
+**/obj/
+**/out/
+*.db
+*.log
+*.zip
+.vs/
+.vscode/
+.git/
+.gitignore
+

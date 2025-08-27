@@ -11,29 +11,35 @@ using DinkToPdf;
 using DinkToPdf.Contracts;
 using System.Runtime.InteropServices;
 
-var context = new CustomAssemblyLoadContext();
 var builder = WebApplication.CreateBuilder(args);
 
+// -----------------------------------------------------
+// 仅在 Windows 下启用 DinkToPdf（Linux/Fly 上先禁用）
+// -----------------------------------------------------
 if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
 {
+  // 本地 Windows：手动加载 dll，并注册 PDF 服务
+  var context = new CustomAssemblyLoadContext();
   var wkhtmltoxPath = Path.Combine(builder.Environment.WebRootPath, "lib", "pdf", "libwkhtmltox.dll");
   context.LoadUnmanagedLibrary(wkhtmltoxPath);
+
+  builder.Services.AddSingleton<IConverter>(new SynchronizedConverter(new PdfTools()));
+  builder.Services.AddScoped<PdfService>();
 }
-
-
-
-
+// Linux/Fly：不要注册 IConverter/PdfService（否则缺少 .so 会崩）
+// 如果某些控制器依赖 PdfService，请在动作里判断平台后再使用，或做 try-resolve 兜底。
 
 // Register services
 builder.Services.AddControllersWithViews();
-builder.Services.AddSingleton(typeof(IConverter), new SynchronizedConverter(new PdfTools()));
+
+// ⚠️ 你原来这里又注册了一次 IConverter（重复）——删除！
+// builder.Services.AddSingleton(typeof(IConverter), new SynchronizedConverter(new PdfTools()));
 
 builder.Services.AddDbContext<AppDbContext>(options =>
 {
   options.UseSqlite(builder.Configuration.GetConnectionString("DefaultConnection"));
-  options.EnableSensitiveDataLogging(); // 🔍 显示 SQL 参数，调试 LINQ 异常
+  options.EnableSensitiveDataLogging(); // 调试用
 });
-
 
 builder.Services.AddIdentity<User, IdentityRole>(options =>
 {
@@ -54,7 +60,6 @@ builder.Services.ConfigureApplicationCookie(options =>
   options.SlidingExpiration = true;
   options.Cookie.IsEssential = true;
 
-  // 自动清除失效用户 Cookie
   options.Events.OnValidatePrincipal = async context =>
   {
     if (context.Principal == null)
@@ -73,7 +78,7 @@ builder.Services.ConfigureApplicationCookie(options =>
   };
 });
 
-
+// Google 登录（确保在 Fly secrets 里配置 ClientId/ClientSecret；没配的话别访问该登录路径）
 builder.Services.AddAuthentication()
     .AddGoogle(options =>
     {
@@ -85,11 +90,24 @@ builder.Services.AddAuthentication()
 builder.Services.AddAuthorization();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<UserService>();
-builder.Services.AddSingleton(typeof(IConverter), new SynchronizedConverter(new PdfTools()));
-builder.Services.AddScoped<PdfService>();
+
+// ⚠️ 这里你又重复注册了一次 IConverter ——删除！
+// builder.Services.AddSingleton(typeof(IConverter), new SynchronizedConverter(new PdfTools()));
+// 上面 Windows 分支里已经处理过
+
+// 如果你在 Windows 分支里没注册 PdfService（比如本地也不需要 PDF），可以注释掉这一行
+// builder.Services.AddScoped<PdfService>();
 
 var app = builder.Build();
 
+// 启动即自动迁移（生产/开发都执行，确保 /data/gym.db 有表）
+using (var scope = app.Services.CreateScope())
+{
+  var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+  db.Database.Migrate();
+}
+
+// 可选命令行播种入口（保留）
 if (args.Length > 0 && args[0].ToLower() == "seeddata")
 {
   bool clearSessions = args.Contains("--clearsessions");
@@ -104,7 +122,6 @@ if (args.Length > 0 && args[0].ToLower() == "seeddata")
   return;
 }
 
-
 // Web app setup
 if (!app.Environment.IsDevelopment())
 {
@@ -112,13 +129,10 @@ if (!app.Environment.IsDevelopment())
   app.UseHsts();
 }
 
-
-
-
 app.UseHttpsRedirection();
 app.UseStaticFiles();
 
-// Add static file access for profile uploads + disable cache
+// 静态资源：头像上传路径 + 禁用缓存
 app.UseStaticFiles(new StaticFileOptions
 {
   FileProvider = new PhysicalFileProvider(
@@ -131,6 +145,7 @@ app.UseStaticFiles(new StaticFileOptions
     ctx.Context.Response.Headers.Append("Expires", "0");
   }
 });
+
 app.UseRouting();
 app.UseAuthentication();
 app.UseAuthorization();

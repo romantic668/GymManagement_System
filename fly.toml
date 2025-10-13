@@ -1,8 +1,3 @@
-# fly.toml app configuration file generated for gym-management on 2025-08-27T04:12:28-07:00
-#
-# See https://fly.io/docs/reference/configuration/ for information about how to use this file.
-#
-
 app = 'gym-management'
 primary_region = 'sea'
 
@@ -13,12 +8,25 @@ primary_region = 'sea'
   destination = '/data'
   processes = ['app']
 
+[env]
+  # 让 Kestrel 监听 Fly 的内部端口
+  ASPNETCORE_URLS = "http://0.0.0.0:8080"
+
 [http_service]
   internal_port = 8080
-  auto_stop_machines = 'stop'
+  force_https = true            # ✅ PWA 必须 HTTPS
+  auto_stop_machines = true     # ✅ 空闲时自动停机省钱（布尔值）
   auto_start_machines = true
   min_machines_running = 0
   processes = ['app']
+
+  # （可选）健康检查，部署更稳
+  [http_service.checks]
+    interval = "15s"
+    timeout = "2s"
+    grace_period = "10s"
+    method = "GET"
+    path = "/"
 
 [[vm]]
   memory = '256mb'

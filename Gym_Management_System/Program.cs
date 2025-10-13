@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Authentication.Google;
@@ -17,7 +18,7 @@ using DinkToPdf.Contracts;
 var builder = WebApplication.CreateBuilder(args);
 
 // ------------------------------
-// 仅在 Windows 下启用 DinkToPdf（Linux/Fly 关闭）
+// Enable DinkToPdf only on Windows (disabled on Linux/Fly)
 // ------------------------------
 if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
 {
@@ -93,20 +94,20 @@ builder.Services.AddScoped<UserService>();
 
 var app = builder.Build();
 
-// 识别反向代理头（Fly.io 必备）
+// Forward proxy headers (required on Fly.io)
 app.UseForwardedHeaders(new ForwardedHeadersOptions
 {
   ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto
 });
 
-// 启动即自动迁移
+// Auto-migrate on startup
 using (var scope = app.Services.CreateScope())
 {
   var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
   db.Database.Migrate();
 }
 
-// 首次启动自动播种（库里没有用户时）
+// Seed default data on first start (when no users exist)
 using (var scope = app.Services.CreateScope())
 {
   var services = scope.ServiceProvider;
@@ -120,7 +121,7 @@ using (var scope = app.Services.CreateScope())
   }
 }
 
-// 手动播种入口：dotnet run seeddata [--clearsessions]
+// Manual seeding entry point:dotnet run seeddata [--clearsessions]
 if (args.Length > 0 && args[0].Equals("seeddata", StringComparison.OrdinalIgnoreCase))
 {
   bool clearSessions = args.Contains("--clearsessions");
@@ -143,9 +144,30 @@ if (!app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
-app.UseStaticFiles();
 
-// 头像上传目录（禁用缓存）
+// --- PWA static mapping start ---
+var contentTypeProvider = new FileExtensionContentTypeProvider();
+contentTypeProvider.Mappings[".webmanifest"] = "application/manifest+json";
+
+app.Use(async (ctx, next) =>
+{
+    if (ctx.Request.Path.Equals("/service-worker.js", StringComparison.OrdinalIgnoreCase))
+    {
+        ctx.Response.Headers["Cache-Control"] = "no-store, no-cache, must-revalidate";
+        ctx.Response.Headers["Pragma"] = "no-cache";
+        ctx.Response.Headers["Expires"] = "0";
+    }
+    await next();
+});
+
+app.UseStaticFiles(new StaticFileOptions
+{
+    ContentTypeProvider = contentTypeProvider
+});
+// --- PWA static mapping end ---
+
+
+// Avatar upload directory (no-cache)
 app.UseStaticFiles(new StaticFileOptions
 {
   FileProvider = new PhysicalFileProvider(

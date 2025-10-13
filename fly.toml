@@ -9,24 +9,25 @@ primary_region = 'sea'
   processes = ['app']
 
 [env]
-  # 让 Kestrel 监听 Fly 的内部端口
   ASPNETCORE_URLS = "http://0.0.0.0:8080"
 
 [http_service]
   internal_port = 8080
-  force_https = true            # ✅ PWA 必须 HTTPS
-  auto_stop_machines = true     # ✅ 空闲时自动停机省钱（布尔值）
+  force_https = true
+  auto_stop_machines = true
   auto_start_machines = true
   min_machines_running = 0
   processes = ['app']
 
-  # （可选）健康检查，部署更稳
-  [http_service.checks]
+  # ✅ checks 是“数组表”——用 [[http_service.checks]]
+  [[http_service.checks]]
     interval = "15s"
     timeout = "2s"
     grace_period = "10s"
     method = "GET"
     path = "/"
+    # 可选：为 HTTP 明确协议（一般不需要）
+    # protocol = "http"
 
 [[vm]]
   memory = '256mb'
